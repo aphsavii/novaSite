@@ -340,7 +340,7 @@ export function PublishDialog({
                       </div>
 
                       {/* Promote button */}
-                      {canPromote && (
+                      {/* {canPromote && (
                         <Button
                           size="sm"
                           variant="ghost"
@@ -357,7 +357,7 @@ export function PublishDialog({
                             "Publish"
                           )}
                         </Button>
-                      )}
+                      )} */}
                     </div>
                   );
                 })}

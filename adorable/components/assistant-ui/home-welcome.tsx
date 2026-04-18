@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 import { useRepos } from "@/lib/repos-context";
 import type { RepoItem } from "@/lib/repo-types";
 import { type FC, useState } from "react";
-import { GithubIcon } from "lucide-react";
+import { GithubIcon, Trash2Icon } from "lucide-react";
 
 function getPreviewUrl(repo: RepoItem): string | null {
   // prefer production domain
@@ -31,10 +31,11 @@ function getPreviewUrl(repo: RepoItem): string | null {
 }
 
 export const HomeWelcome: FC = () => {
-  const { repos, isLoading, onSelectProject } = useRepos();
+  const { repos, isLoading, onSelectProject, onDeleteProject } = useRepos();
   const [githubDialogOpen, setGithubDialogOpen] = useState(false);
   const [githubRepoInput, setGithubRepoInput] = useState("");
   const [githubRepoError, setGithubRepoError] = useState<string | null>(null);
+  const [deletingRepoId, setDeletingRepoId] = useState<string | null>(null);
 
   const handleUseGithubRepo = () => {
     const githubRepoName = githubRepoInput.trim();
@@ -55,6 +56,28 @@ export const HomeWelcome: FC = () => {
 
   const hasProjects = repos.length > 0;
   const showProjects = isLoading || hasProjects;
+
+  const handleDeleteProject = async (repoId: string, repoName: string) => {
+    if (!onDeleteProject) return;
+
+    const confirmed = window.confirm(
+      `Delete \"${repoName}\"? This will remove the project, linked source repo, and VM.`,
+    );
+    if (!confirmed) return;
+
+    try {
+      setDeletingRepoId(repoId);
+      await onDeleteProject(repoId);
+    } catch (error) {
+      window.alert(
+        error instanceof Error
+          ? error.message
+          : "Failed to delete project.",
+      );
+    } finally {
+      setDeletingRepoId(null);
+    }
+  };
 
   return (
     <div className="aui-thread-welcome-root mx-auto flex w-full max-w-(--thread-max-width) grow flex-col items-center justify-center">
@@ -121,11 +144,13 @@ export const HomeWelcome: FC = () => {
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {repos.map((repo, index) => {
                   const previewUrl = getPreviewUrl(repo);
+                  const isDeleting = deletingRepoId === repo.id;
                   return (
                     <button
                       key={repo.id}
                       type="button"
                       onClick={() => onSelectProject(repo.id)}
+                      disabled={isDeleting}
                       className="group animate-in overflow-hidden rounded-xl border border-border/50 bg-card/50 text-left transition-all duration-200 fill-mode-both fade-in hover:border-border hover:ring-1 hover:ring-ring/20"
                       style={
                         {
@@ -167,13 +192,29 @@ export const HomeWelcome: FC = () => {
                             )}
                           />
                         </div>
+                        <button
+                          type="button"
+                          aria-label={`Delete ${repo.name}`}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            void handleDeleteProject(repo.id, repo.name);
+                          }}
+                          disabled={isDeleting}
+                          className="absolute right-2 bottom-2 rounded-md bg-background/90 p-1 text-muted-foreground opacity-0 shadow-sm transition hover:bg-background hover:text-destructive group-hover:opacity-100 disabled:cursor-not-allowed disabled:opacity-100"
+                        >
+                          <Trash2Icon className="h-3.5 w-3.5" />
+                        </button>
                       </div>
                       {/* Info */}
                       <div className="px-3 py-2.5">
                         <p className="truncate text-sm font-medium text-foreground group-hover:text-foreground">
-                          {repo.name}
+                            {repo.name}
                         </p>
                         <p className="mt-0.5 text-xs text-muted-foreground/50">
+                            {isDeleting ? (
+                              <>Deleting…</>
+                            ) : (
+                              <>
                           {repo.conversations.length} chat
                           {repo.conversations.length !== 1 ? "s" : ""}
                           {repo.deployments.length > 0 && (
@@ -183,6 +224,8 @@ export const HomeWelcome: FC = () => {
                               {repo.deployments.length !== 1 ? "s" : ""}
                             </>
                           )}
+                              </>
+                            )}
                         </p>
                       </div>
                     </button>

@@ -298,13 +298,38 @@ export function RepoWorkspaceShell({
     [loadRepos],
   );
 
+  const handleDeleteProject = useCallback(
+    async (nextRepoId: string) => {
+      const response = await fetch(`/api/repos/${nextRepoId}`, {
+        method: "DELETE",
+      });
+
+      const data = (await response.json().catch(() => null)) as
+        | { error?: string }
+        | null;
+
+      if (!response.ok) {
+        throw new Error(data?.error ?? "Failed to delete project");
+      }
+
+      if (repoId === nextRepoId) {
+        window.dispatchEvent(new Event("adorable:go-home"));
+        router.push("/");
+      }
+
+      await loadRepos();
+    },
+    [loadRepos, repoId, router],
+  );
+
   const reposContextValue = useMemo(
     () => ({
       repos,
       isLoading: reposLoading,
       onSelectProject: handleSelectProject,
+      onDeleteProject: handleDeleteProject,
     }),
-    [repos, reposLoading, handleSelectProject],
+    [repos, reposLoading, handleSelectProject, handleDeleteProject],
   );
 
   const iframeRef = useRef<HTMLIFrameElement>(null);
